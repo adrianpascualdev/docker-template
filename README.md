@@ -9,6 +9,174 @@
     <img src="https://img.shields.io/github/license/ucan-lab/docker-laravel" alt="License">
 </p>
 
+Vale: en Arch Linux lo importante es **tener Docker + Docker Compose funcionando**, y luego seguir el flujo “Linux environment only” (UID/GID) para que los archivos no queden con permisos raros.
+
+Abajo te dejo un despliegue “sin Task/Make” (solo Docker) y, si quieres, también con Task/Make.
+
+---
+
+### Instalar Docker y levantar el servicio
+
+```bash
+sudo pacman -S docker docker-compose
+sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
+newgrp docker   # o cierra sesión y vuelve a entrar
+docker version
+docker compose version
+```
+
+> Si `docker compose` no existe pero sí `docker-compose`, entonces usa `docker-compose` en los comandos.
+
+---
+
+## 2) Opción A — Crear un proyecto Laravel nuevo (recomendado si empiezas de cero)
+
+Dentro del repo `docker-laravel`:
+
+```bash
+git clone <URL_DEL_REPO_DOCKER_LARAVEL>
+cd docker-laravel
+```
+
+### (Linux) Añadir UID/GID al `.env` del repo
+
+Esto evita que `storage/` y demás queden propiedad de root.
+
+```bash
+echo "UID=$(id -u)" >> .env
+echo "GID=$(id -g)" >> .env
+```
+
+### Preparar carpeta del código (según el repo, suele ser `src/`)
+
+```bash
+mkdir -p src
+```
+
+### Build + levantar contenedores
+
+```bash
+docker compose build
+docker compose up -d
+```
+
+### Crear el proyecto Laravel dentro del contenedor
+
+> Ojo: el punto `.` importa: crea Laravel dentro del volumen montado.
+
+```bash
+docker compose exec app composer create-project --prefer-dist laravel/laravel .
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan storage:link
+docker compose exec app chmod -R 777 storage bootstrap/cache
+docker compose exec app php artisan migrate
+```
+
+Luego abre:
+
+* `http://localhost`
+
+---
+
+## 3) Opción B — Ya tienes un proyecto Laravel existente (git clone)
+
+Si tu Laravel ya existe (y lo montas en `src/`):
+
+```bash
+git clone <TU_REPO_LARAVEL> src
+```
+
+Luego:
+
+```bash
+echo "UID=$(id -u)" >> .env
+echo "GID=$(id -g)" >> .env
+
+docker compose build
+docker compose up -d
+
+docker compose exec app composer install
+docker compose exec app cp .env.example .env
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan storage:link
+docker compose exec app chmod -R 777 storage bootstrap/cache
+```
+
+Y abre `http://localhost`.
+
+> Si tu proyecto usa DB, normalmente también:
+
+```bash
+docker compose exec app php artisan migrate
+```
+
+---
+
+## 4) Problemas típicos en Arch (y arreglos rápidos)
+
+### “permission denied” en `storage/` o `bootstrap/cache`
+
+1. Asegúrate de tener `UID/GID` en `.env`.
+2. Rebuild limpio:
+
+```bash
+docker compose down
+docker compose build --no-cache
+docker compose up -d
+```
+
+### El puerto 80 ya está ocupado (nginx local, etc.)
+
+* Mira qué usa el puerto:
+
+```bash
+sudo ss -lntp | grep :80
+```
+
+* O cambia el puerto en `docker-compose.yml` (por ejemplo `8080:80`) y entra a `http://localhost:8080`.
+
+### Ver logs
+
+```bash
+docker compose ps
+docker compose logs -f web
+docker compose logs -f app
+docker compose logs -f db
+```
+
+### Entrar al contenedor “app”
+
+```bash
+docker compose exec app bash
+```
+
+---
+
+## 5) Si quieres usar Task o Make (opcional)
+
+En Arch:
+
+```bash
+sudo pacman -S make
+```
+
+Para `task` (Taskfile), suele ser el paquete `go-task`:
+
+```bash
+sudo pacman -S go-task
+```
+
+Y ya podrías hacer:
+
+```bash
+task for-linux-env
+task create-project
+# o
+make for-linux-env
+make create-project
+```
+
 ## Introduction
 
 Build a simple laravel development environment with Docker Compose. Support with Windows(WSL2), macOS(Intel and Apple Silicon) and Linux.
