@@ -9,10 +9,6 @@
     <img src="https://img.shields.io/github/license/ucan-lab/docker-laravel" alt="License">
 </p>
 
-Vale: en Arch Linux lo importante es **tener Docker + Docker Compose funcionando**, y luego seguir el flujo “Linux environment only” (UID/GID) para que los archivos no queden con permisos raros.
-
-Abajo te dejo un despliegue “sin Task/Make” (solo Docker) y, si quieres, también con Task/Make.
-
 ---
 
 ### Instalar Docker y levantar el servicio
